@@ -1,0 +1,10 @@
+{
+  "name": "@civilisation-one/quantum-information-network",
+  "version": "0.1.0",
+  "private": false,
+  "description": "C1-IQN-001 hybrid classical/quantum information network contracts and reference core",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": { "test": "vitest run", "test:watch": "vitest", "typecheck": "tsc --noEmit" },
+  "devDependencies": { "typescript": "^5.7.3", "vitest": "^2.1.8" }
+}
