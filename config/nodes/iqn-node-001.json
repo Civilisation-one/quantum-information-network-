@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "1.0.0",
+  "node": {
+    "id": "iqn-node-001",
+    "displayName": "Civilisation.One IQN Bootstrap Node 001",
+    "role": "gateway",
+    "trustDomain": "civilisation.one",
+    "environment": "development",
+    "status": "unregistered",
+    "capabilities": [
+      "classical-control",
+      "message-routing",
+      "audit-write",
+      "quantum-backend-discovery"
+    ],
+    "transports": {
+      "classical": {
+        "enabled": true,
+        "listenHost": "127.0.0.1",
+        "listenPort": 8700,
+        "tlsRequired": true
+      },
+      "quantum": {
+        "enabled": false,
+        "reason": "No quantum hardware or simulator adapter has been enrolled yet"
+      }
+    },
+    "backends": [],
+    "authority": {
+      "mode": "human",
+      "registrationRequiresApproval": true,
+      "policyVersion": "C1-IQN-001-POLICY-1.0.0"
+    },
+    "security": {
+      "identityProvider": "C1-CRYPTO",
+      "signatureProfile": "ML-DSA-65",
+      "digestProfile": "SHA3-256",
+      "privateKeysInConfig": false,
+      "requireAuthenticatedPeers": true,
+      "replayProtectionRequired": true
+    },
+    "quantime": {
+      "causalEventsEnabled": true,
+      "physicalDurationClaimsEnabled": false,
+      "durationEvidenceRequired": true
+    }
+  }
+}
