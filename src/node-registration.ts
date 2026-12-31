@@ -80,7 +80,8 @@ export async function registerNode(
     role: profile.node.role,
     trustDomain: profile.node.trustDomain,
     capabilities: profile.node.capabilities,
-    status: "active"
+    status: "active",
+    environment: profile.node.environment
   });
   return { registered: true, registrationId: result.registrationId };
 }
