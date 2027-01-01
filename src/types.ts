@@ -9,7 +9,7 @@ export interface NetworkNode {
   role: "router" | "quantum-endpoint" | "gateway" | "observer";
   trustDomain: string;
   capabilities: readonly string[];
-  status: "active" | "degraded" | "offline" | "quarantined";
+  status: "pending-activation" | "active" | "degraded" | "offline" | "quarantined";
 }
 export interface NetworkLink {
   from: NodeId; to: NodeId;
