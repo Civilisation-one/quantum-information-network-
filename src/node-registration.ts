@@ -1,4 +1,4 @@
-import type { NetworkNode } from "./types.js";
+import type { NetworkNode, NodeId } from "./types.js";
 import type { PolicyEngine } from "./authorization.js";
 
 export interface NodeProfile {
@@ -20,8 +20,13 @@ export interface NodeProfile {
   };
 }
 
+export interface RegisteredNode extends NetworkNode {
+  displayName: string;
+  environment: string;
+}
+
 export interface NodeRegistry {
-  register(node: NetworkNode & { displayName: string; environment: string }): Promise<{ registrationId: string }>;
+  register(node: RegisteredNode): Promise<{ registrationId: string }>;
 }
 
 export type NodeRegistrationResult =
@@ -52,10 +57,7 @@ export function validateNodeProfile(profile: NodeProfile): string[] {
   return errors;
 }
 
-/**
- * Registers a node only after profile validation and a policy decision.
- * This is a control-plane contract; it does not bind sockets or start a daemon.
- */
+/** Registers a node as pending. Registration does not grant network participation. */
 export async function registerNode(
   profile: NodeProfile,
   approvalRef: string | undefined,
@@ -79,9 +81,66 @@ export async function registerNode(
     displayName: profile.node.displayName,
     role: profile.node.role,
     trustDomain: profile.node.trustDomain,
-    capabilities: profile.node.capabilities,
-    status: "active",
+    capabilities: [...profile.node.capabilities],
+    status: "pending-activation",
     environment: profile.node.environment
   });
   return { registered: true, registrationId: result.registrationId };
+}
+
+export interface NodeActivationRegistry {
+  get(id: NodeId): Promise<RegisteredNode | undefined>;
+  /** Must atomically update only when current status still equals expected. */
+  compareAndSetStatus(id: NodeId, expected: "pending-activation", next: "active"): Promise<boolean>;
+}
+
+export interface NodeActivationChecker {
+  /** Checks must use trusted observations, never assertions supplied by the node. */
+  check(node: RegisteredNode): Promise<{
+    mutualTls: boolean;
+    health: boolean;
+    replayProtection: boolean;
+    authorization: boolean;
+    auditIntegrity: boolean;
+  }>;
+}
+
+export type NodeActivationResult =
+  | { activated: true }
+  | { activated: false; reason: string };
+
+const requiredChecks = ["mutualTls", "health", "replayProtection", "authorization", "auditIntegrity"] as const;
+
+/**
+ * Reference activation contract. The approval reference is only presence-checked
+ * by the reference policy; production must cryptographically verify its scope,
+ * signer, expiry, revocation state and binding to the exact profile digest.
+ */
+export async function activateNode(
+  id: NodeId,
+  approvalRef: string | undefined,
+  policy: PolicyEngine,
+  registry: NodeActivationRegistry,
+  checker: NodeActivationChecker
+): Promise<NodeActivationResult> {
+  if (!approvalRef?.trim()) return { activated: false, reason: "human-approval-required" };
+  const node = await registry.get(id);
+  if (!node) return { activated: false, reason: "node-not-found" };
+  if (node.status !== "pending-activation") return { activated: false, reason: "node-not-pending-activation" };
+
+  const decision = await policy.evaluate({
+    actor: "node-bootstrap",
+    action: "activate-node",
+    resource: id,
+    requiresHumanApproval: true,
+    humanApprovalRef: approvalRef
+  });
+  if (!decision.allowed) return { activated: false, reason: decision.reason };
+
+  const checks = await checker.check({ ...node, capabilities: [...node.capabilities] });
+  const failed = requiredChecks.filter(name => checks?.[name] !== true);
+  if (failed.length) return { activated: false, reason: "activation-checks-failed:" + failed.join(",") };
+
+  const changed = await registry.compareAndSetStatus(id, "pending-activation", "active");
+  return changed ? { activated: true } : { activated: false, reason: "node-status-changed" };
 }
