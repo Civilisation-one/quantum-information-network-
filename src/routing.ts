@@ -8,10 +8,12 @@ function linkCost(link: NetworkLink, mode: RouteMode): number {
   if (loss < 0 || loss >= 1 || latency < 0) return Infinity;
   return latency + 1000 * loss;
 }
-/** Dijkstra over a directed mesh. Returns null when no valid path exists. */
+/** Dijkstra over a directed mesh; only active/degraded nodes and their links are eligible. */
 export function findRoute(nodes: readonly NetworkNode[], links: readonly NetworkLink[],
   source: NodeId, destination: NodeId, mode: RouteMode): RoutePlan | null {
-  const known = new Set(nodes.map(n => n.id));
+  // Fail closed for duplicate IDs if any instance is ineligible.
+  const excluded = new Set(nodes.filter(n => n.status !== "active" && n.status !== "degraded").map(n => n.id));
+  const known = new Set(nodes.filter(n => !excluded.has(n.id)).map(n => n.id));
   if (!known.has(source) || !known.has(destination)) return null;
   if (source === destination) return { nodes: [source], mode, cost: 0 };
   const distance = new Map<NodeId, number>([[source, 0]]);
@@ -24,6 +26,7 @@ export function findRoute(nodes: readonly NetworkNode[], links: readonly Network
     if (current === destination) break;
     for (const link of links) {
       if (link.from !== current || !pending.has(link.to)) continue;
+      // Endpoint membership is enforced by pending/known; malformed external endpoints cannot enter.
       const candidate = best + linkCost(link, mode);
       if (candidate < (distance.get(link.to) ?? Infinity)) { distance.set(link.to, candidate); previous.set(link.to, current); }
     }
